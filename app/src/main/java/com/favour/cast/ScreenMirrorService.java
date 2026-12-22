@@ -41,7 +41,10 @@ public class ScreenMirrorService extends Service {
             NotificationChannel channel = new NotificationChannel("cast_mirror", "Screen mirroring", NotificationManager.IMPORTANCE_LOW);
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
-        Notification notification = new Notification.Builder(this, Build.VERSION.SDK_INT >= 26 ? "cast_mirror" : "")
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, "cast_mirror")
+                : new Notification.Builder(this);
+        Notification notification = builder
                 .setContentTitle("Cast screen mirroring")
                 .setContentText("Screen sharing is active on your Wi-Fi network")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
@@ -84,8 +87,11 @@ public class ScreenMirrorService extends Service {
                 int rowStride = plane.getRowStride();
                 int paddedWidth = width + Math.max(0, (rowStride - pixelStride * width) / pixelStride);
                 Bitmap padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888);
+                byte[] pixelBytes = new byte[paddedWidth * height * 4];
                 buffer.rewind();
-                padded.copyPixelsFromBuffer(buffer);
+                int bytesToCopy = Math.min(buffer.remaining(), pixelBytes.length);
+                buffer.get(pixelBytes, 0, bytesToCopy);
+                padded.copyPixelsFromBuffer(ByteBuffer.wrap(pixelBytes));
                 Bitmap frame = paddedWidth == width ? padded : Bitmap.createBitmap(padded, 0, 0, width, height);
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 frame.compress(Bitmap.CompressFormat.JPEG, 60, bytes);
